@@ -1,29 +1,72 @@
 package cn.measuremind;
 
 import android.app.AlertDialog;
-import android.graphics.Color;
+import android.content.Intent;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
 import android.widget.*;
 
 public class MainActivity extends BaseScreen {
     protected void onResume(){
         super.onResume();
-        page("身边的数学","先猜一猜，再用镜头验证。");
-        LinearLayout hero=card(0xff104d43);
-        text(hero,"01    /    测量工具",13,LIME,true);
-        text(hero,"用镜头量一量",24,Color.WHITE,true);
-        text(hero,"长度  ·  面积  ·  角度",15,0xffdbeee5,false);
-        Button b=button(hero,"自由测量   →",0,v->go(MeasureActivity.class));
-        b.getBackground().mutate().setTint(LIME); b.setTextColor(INK);
+        page("实景测量","选择工具，打开 AR 相机");
+        LinearLayout hero=card(TEAL);
+        text(hero,"连续测距     ↗",24,0xff101114,true);
+        text(hero,"逐段读数，自动累加",14,0xff493c16,false);
+        hero.addView(new View(this){
+            final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+            protected void onDraw(Canvas c){
+                pen.setColor(0xff101114);
+                pen.setStrokeWidth(dp(2));
+                for(int i=0;i<=40;i++){
+                    float x=dp(1)+(getWidth()-dp(2))*i/40f;
+                    int h=i%10==0?36:i%5==0?24:12;
+                    c.drawLine(x,getHeight()-dp(h),x,getHeight(),pen);
+                }
+            }
+        },-1,dp(62));
+        hero.setOnClickListener(v->quick("length"));
+        gap(body,12);
+        LinearLayout pair=new LinearLayout(this);
+        body.addView(pair,-1,-2);
+        tile(pair,"∠","空间角度","angle");
+        pair.addView(new Space(this),dp(12),1);
+        tile(pair,"▱","平面面积","area");
+        LinearLayout tools=card();
+        row(tools,"更多测量方式  ·  照片",MeasureActivity.class);
+        row(tools,"测量记录",HistoryActivity.class);
         LinearLayout learn=card();
-        text(learn,"02    /    探究任务",13,TEAL,true);
-        text(learn,"你的估测有多准？",20,INK,true);
-        button(learn,"选择任务",R.drawable.ic_precise,v->go(TasksActivity.class));
-        LinearLayout more=card();
-        text(more,"课堂空间",18,INK,true);
-        button(more,"测量记录",0,v->go(HistoryActivity.class));
-        button(more,"教师管理",0,v->go(TeacherActivity.class));
+        row(learn,"估测挑战",TasksActivity.class);
+        row(learn,"课堂管理",TeacherActivity.class);
+        gap(body,14);
         text(body,"关于量知与开源许可",13,MUTED,false).setOnClickListener(v->
-            new AlertDialog.Builder(this).setTitle("量知 1.0").setMessage(license()).setPositiveButton("知道了",null).show());
+            new AlertDialog.Builder(this).setTitle("量知").setMessage(license()).setPositiveButton("知道了",null).show());
+    }
+    void quick(String mode){
+        startActivity(new Intent(this,MeasureActivity.class).putExtra("quick",mode));
+    }
+    void tile(LinearLayout pair,String symbol,String name,String mode){
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(18),dp(8),dp(18),dp(14));
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(0xff1e2025);
+        bg.setCornerRadius(dp(22));
+        tile.setBackground(bg);
+        text(tile,symbol,30,TEAL,true);
+        text(tile,name,17,INK,true);
+        tile.setOnClickListener(v->quick(mode));
+        pair.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
+    }
+    void row(LinearLayout box,String name,Class<?> screen){
+        LinearLayout line=new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(dp(50));
+        box.addView(line,-1,-2);
+        text(line,name,16,INK,false).setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        text(line,"›",22,MUTED,false).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+        line.setOnClickListener(v->go(screen));
     }
     String license(){
         try(java.util.Scanner s=new java.util.Scanner(getAssets().open("pixel-license.txt"),"UTF-8")){

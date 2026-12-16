@@ -34,11 +34,11 @@ public final class PhotoActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setFitsSystemWindows(true);
-        root.setBackgroundColor(0xfff2faf8);
+        root.setBackgroundColor(0xff151518);
         guide = new TextView(this);
         guide.setGravity(Gravity.CENTER);
         guide.setTextSize(17);
-        guide.setTextColor(0xff075950);
+        guide.setTextColor(0xfffafafa);
         guide.setMinLines(2);
         int pad = (int)(14 * dp);
         guide.setPadding(pad, pad, pad, pad);
@@ -68,8 +68,8 @@ public final class PhotoActivity extends Activity {
             setResult(RESULT_OK, new Intent().putExtra("value", value));
             finish();
         });
-        done.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00796b));
-        done.setTextColor(Color.WHITE);
+        done.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd34e));
+        done.setTextColor(Color.BLACK);
         setContentView(root);
         reset();
         if (state == null) pick.performClick();
@@ -77,7 +77,7 @@ public final class PhotoActivity extends Activity {
 
     private Button button(LinearLayout row, String text, View.OnClickListener listener) {
         Button button = new Button(this);
-        button.setText(text);
+        button.setText(text); button.setTextColor(Color.WHITE); button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff343438));
         button.setPadding(0, 0, 0, 0);
         button.setOnClickListener(listener);
         row.addView(button, new LinearLayout.LayoutParams(0, (int)(56 * dp), 1));
@@ -199,7 +199,7 @@ public final class PhotoActivity extends Activity {
 
         Photo() {
             super(PhotoActivity.this);
-            setBackgroundColor(0xff102c30);
+            setBackgroundColor(0xff09090b);
             paint.setStrokeWidth(3 * dp);
             paint.setTextSize(15 * dp);
             paint.setFakeBoldText(true);

@@ -18,7 +18,10 @@ public class MeasureActivity extends BaseScreen {
             mode=state.getString("mode");student=state.getString("student");
             estimate=state.getDouble("estimate");source=state.getString("source");
         }
+        String quick=getIntent().getStringExtra("quick");
+        if(quick!=null && java.util.Arrays.asList(MODES).contains(quick)) mode=quick;
         show();
+        if(state==null && quick!=null && mode!=null) launch(true);
     }
     protected void onSaveInstanceState(Bundle b){
         b.putString("mode",mode);b.putString("student",student);
@@ -27,7 +30,7 @@ public class MeasureActivity extends BaseScreen {
     void show(){
         if(mode==null){
             page("自由测量","选择一个量，再选择测量方式。");
-            String[] tips={"依次标记两端，读取直线距离。","沿同一平面依次标记边界，自动闭合。","标记三个点，第二个点是角的顶点。"};
+            String[] tips={"AR 可连续连线，照片可测两点距离。","沿同一平面依次标记边界，自动闭合。","标记三个点，第二个点是角的顶点。"};
             for(int i=0;i<3;i++){
                 String m=MODES[i]; LinearLayout box=card();
                 text(box,tips[i],15,MUTED,false);
@@ -38,7 +41,7 @@ public class MeasureActivity extends BaseScreen {
         page(task==0?"测"+label(mode):getIntent().getStringExtra("title"),
              task==0?"结果会保存在本机。":getIntent().getStringExtra("hint"));
         LinearLayout box=card();
-        text(box,task==0?"记录归属":"先写下你的预测",18,INK,true);
+        text(box,task==0?"记录名称":"先估一个数",18,INK,true);
         who=field(box,"昵称或组名",false);
         who.setText(student==null?getSharedPreferences("local",0).getString("name","同学"):student);
         if(task!=0){
@@ -81,10 +84,10 @@ public class MeasureActivity extends BaseScreen {
             double err=Classroom.error(estimate,value);
             text(box,"你的估测    "+fmt(estimate,mode),16,INK,false);
             text(box,String.format(Locale.CHINA,"相对偏差    %.1f%%",err),18,TEAL,true);
-            text(box,err<5?"很接近！换个物品，试试还能否保持。":
-                (estimate>value?"估大了 ":"估小了 ")+fmt(Math.abs(estimate-value),mode)+"。下次可先找一个熟悉的参照物。",15,MUTED,false);
+            text(box,err<5?"偏差不到 5%。":
+                (estimate>value?"估大了 ":"估小了 ")+fmt(Math.abs(estimate-value),mode)+"。",15,MUTED,false);
         }
-        button(box,"再试一次",R.drawable.ic_add,v->{estimate=-1;show();});
+        button(box,"再测一次",R.drawable.ic_add,v->{estimate=-1;show();if(task==0)launch("AR".equals(source));});
         button(box,"查看记录",R.drawable.ic_check,v->{go(HistoryActivity.class);finish();});
     }
 }
