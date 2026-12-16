@@ -97,11 +97,7 @@ public final class Geometry {
     public static double value(String mode, java.util.List<float[]> p) {
         if (p.size()<2) return 0;
         float[] a=p.get(0), b=p.get(1);
-        if ("length".equals(mode)) {
-            double length=0;
-            for(int i=1;i<p.size();i++) length+=distance(p.get(i-1),p.get(i));
-            return length;
-        }
+        if ("length".equals(mode)) return pathLength(p,false);
         if ("area".equals(mode)) return polygonArea(p);
         if (p.size()<3) return 0;
         float[] c=p.get(2);
