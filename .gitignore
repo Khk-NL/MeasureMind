@@ -1,0 +1,15 @@
+.tools/
+.gradle/
+.idea/
+local.properties
+**/build/
+*.apk
+*.jks
+*.keystore
+*.iml
+*.idsig
+*.aab
+*.log
+*.tmp
+/local-build.ps1
+/MeasureMind-source.zip
