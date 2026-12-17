@@ -3,6 +3,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.ar" android:required="false"/>
     <application android:allowBackup="false" android:icon="@drawable/logo" android:label="量知" android:theme="@style/AppTheme">
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="cn.measuremind.capture" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/capture"/>
+        </provider>
         <meta-data android:name="com.google.ar.core" android:value="optional"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

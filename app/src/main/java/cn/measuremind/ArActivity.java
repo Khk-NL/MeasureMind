@@ -30,7 +30,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
     private TextView guide;
     private Button add, undo, accept;
     private String mode;
-    private boolean area, angle, installing, pendingAdd;
+    private boolean area, angle, pendingAdd;
     private volatile boolean running;
     private int width, height;
     private double reading;
@@ -97,9 +97,11 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
         }
         try {
             if (session == null) {
-                if (ArCoreApk.getInstance().requestInstall(this, !installing)
-                        == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
-                    installing = true;
+                ArCoreApk.Availability status=ArCoreApk.getInstance().checkAvailability(this);
+                if(status==ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE ||
+                   status==ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED ||
+                   status==ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD){
+                    useCamera();
                     return;
                 }
                 session = new Session(this);
@@ -117,21 +119,20 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
             surface.queueEvent(() -> running = true);
             surface.onResume();
         } catch (Exception | LinkageError e) {
-            fail(reason(e));
+            if(e instanceof UnavailableException || e instanceof LinkageError){
+                useCamera();
+            } else fail(reason(e));
         }
+    }
+
+    private void useCamera(){
+        setResult(RESULT_CANCELED,new Intent().putExtra("capture",true));
+        finish();
     }
 
     private String reason(Throwable e) {
         String hint;
-        if(e instanceof UnavailableDeviceNotCompatibleException)
-            hint="当前机型或系统未通过 ARCore 兼容性检查。可用照片测量平面物体。";
-        else if(e instanceof UnavailableApkTooOldException)
-            hint="请更新 Google Play Services for AR 后重试。";
-        else if(e instanceof UnavailableArcoreNotInstalledException || e instanceof UnavailableUserDeclinedInstallationException)
-            hint="请安装或启用 Google Play Services for AR，再重新进入。";
-        else if(e instanceof UnavailableSdkTooOldException)
-            hint="当前 AR 服务需要更新版本的量知。";
-        else if(e instanceof CameraNotAvailableException)
+        if(e instanceof CameraNotAvailableException)
             hint="相机不可用。请关闭占用摄像头的应用，并检查系统相机开关。";
         else if(e instanceof SecurityException)
             hint="系统拒绝相机访问，请检查应用权限。";

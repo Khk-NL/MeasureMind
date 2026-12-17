@@ -10,7 +10,7 @@ import android.widget.*;
 public class MainActivity extends BaseScreen {
     protected void onResume(){
         super.onResume();
-        page("实景测量","选择工具，打开 AR 相机");
+        page("实景测量","优先使用 AR，缺少服务时自动切换平面拍照");
         LinearLayout hero=card(TEAL);
         text(hero,"连续测距     ↗",24,0xff101114,true);
         text(hero,"逐段读数，自动累加",14,0xff493c16,false);
@@ -30,7 +30,7 @@ public class MainActivity extends BaseScreen {
         gap(body,12);
         LinearLayout pair=new LinearLayout(this);
         body.addView(pair,-1,-2);
-        tile(pair,"∠","空间角度","angle");
+        tile(pair,"∠","测角度","angle");
         pair.addView(new Space(this),dp(12),1);
         tile(pair,"▱","平面面积","area");
         LinearLayout tools=card();

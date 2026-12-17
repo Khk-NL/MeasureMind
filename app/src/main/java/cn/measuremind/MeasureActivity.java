@@ -50,8 +50,8 @@ public class MeasureActivity extends BaseScreen {
         }
         LinearLayout options=card();
         text(options,"选择测量方式",18,INK,true);
-        button(options,"AR 实景测量",R.drawable.ic_precise,v->launch(true));
-        text(options,"在光线充足、有纹理的平面上缓慢移动手机。AR 模式使用 Google Play AR 服务，适用 Google 隐私政策。",13,MUTED,false);
+        button(options,"相机测量",R.drawable.ic_precise,v->launch(true));
+        text(options,"无 AR 服务时自动切换平面拍照。AR 模式使用 Google Play AR 服务，适用 Google 隐私政策。",13,MUTED,false);
         button(options,"从照片测量",0,v->launch(false));
         text(options,"选择正对物体的照片。测长度或面积时，照片里需有同平面、已知长度的参照物。",13,MUTED,false);
     }
@@ -71,6 +71,12 @@ public class MeasureActivity extends BaseScreen {
     }
     protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==1 && data!=null && data.getBooleanExtra("capture",false)){
+            source="拍照";
+            toast("AR 服务不可用，已切换平面拍照。正对物体拍摄，测长度或面积请把尺子放在旁边。");
+            startActivityForResult(new Intent(this,PhotoActivity.class).putExtra("mode",mode).putExtra("capture",true),1);
+            return;
+        }
         if(req==1 && data!=null && data.hasExtra("arError")){
             source="AR";
             new android.app.AlertDialog.Builder(this).setTitle("暂时无法使用 AR")
@@ -96,7 +102,7 @@ public class MeasureActivity extends BaseScreen {
             text(box,err<5?"偏差不到 5%。":
                 (estimate>value?"估大了 ":"估小了 ")+fmt(Math.abs(estimate-value),mode)+"。",15,MUTED,false);
         }
-        button(box,"再测一次",R.drawable.ic_add,v->{estimate=-1;show();if(task==0)launch("AR".equals(source));});
+        button(box,"再测一次",R.drawable.ic_add,v->{estimate=-1;show();if(task==0)launch(!"照片".equals(source));});
         button(box,"查看记录",R.drawable.ic_check,v->{go(HistoryActivity.class);finish();});
     }
 }
