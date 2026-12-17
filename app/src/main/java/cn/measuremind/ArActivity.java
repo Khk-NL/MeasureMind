@@ -101,7 +101,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
                 if(status==ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE ||
                    status==ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED ||
                    status==ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD){
-                    useCamera();
+                    serviceHelp(status.name());
                     return;
                 }
                 session = new Session(this);
@@ -120,13 +120,13 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
             surface.onResume();
         } catch (Exception | LinkageError e) {
             if(e instanceof UnavailableException || e instanceof LinkageError){
-                useCamera();
+                serviceHelp(e.getClass().getSimpleName());
             } else fail(reason(e));
         }
     }
 
-    private void useCamera(){
-        setResult(RESULT_CANCELED,new Intent().putExtra("capture",true));
+    private void serviceHelp(String reason){
+        setResult(RESULT_CANCELED,new Intent().putExtra("service",reason));
         finish();
     }
 

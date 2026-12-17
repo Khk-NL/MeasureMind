@@ -10,7 +10,7 @@ import android.widget.*;
 public class MainActivity extends BaseScreen {
     protected void onResume(){
         super.onResume();
-        page("实景测量","优先使用 AR，缺少服务时自动切换平面拍照");
+        page("实景测量","实时三维测量需要 ARCore，照片测量可独立使用");
         LinearLayout hero=card(TEAL);
         text(hero,"连续测距     ↗",24,0xff101114,true);
         text(hero,"逐段读数，自动累加",14,0xff493c16,false);
