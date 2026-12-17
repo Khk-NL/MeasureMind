@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import com.google.ar.core.*;
+import com.google.ar.core.exceptions.*;
 import java.util.ArrayList;
 import java.util.Locale;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -106,15 +107,40 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
                 if(session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
                     config.setDepthMode(Config.DepthMode.AUTOMATIC);
                 config.setFocusMode(Config.FocusMode.AUTO);
-                session.configure(config);
+                try {
+                    session.configure(config);
+                } catch (UnsupportedConfigurationException unsupported) {
+                    session.configure(new Config(session));
+                }
             }
             session.resume();
             surface.queueEvent(() -> running = true);
             surface.onResume();
-        } catch (Exception e) {
-            fail("无法启动 AR，请检查设备兼容性、AR 服务和相机占用情况");
+        } catch (Exception | LinkageError e) {
+            fail(reason(e));
         }
     }
+
+    private String reason(Throwable e) {
+        String hint;
+        if(e instanceof UnavailableDeviceNotCompatibleException)
+            hint="当前机型或系统未通过 ARCore 兼容性检查。可用照片测量平面物体。";
+        else if(e instanceof UnavailableApkTooOldException)
+            hint="请更新 Google Play Services for AR 后重试。";
+        else if(e instanceof UnavailableArcoreNotInstalledException || e instanceof UnavailableUserDeclinedInstallationException)
+            hint="请安装或启用 Google Play Services for AR，再重新进入。";
+        else if(e instanceof UnavailableSdkTooOldException)
+            hint="当前 AR 服务需要更新版本的量知。";
+        else if(e instanceof CameraNotAvailableException)
+            hint="相机不可用。请关闭占用摄像头的应用，并检查系统相机开关。";
+        else if(e instanceof SecurityException)
+            hint="系统拒绝相机访问，请检查应用权限。";
+        else if(e instanceof LinkageError)
+            hint="AR 原生库加载失败，请检查 AR 服务与系统版本。";
+        else hint="AR 会话中断，请重试。若再次失败，请截图保留下方信息。";
+        return hint+"\n\n"+android.os.Build.MODEL+" · Android "+android.os.Build.VERSION.RELEASE+"\n"+e.getClass().getSimpleName();
+    }
+
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
@@ -124,7 +150,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
 
     private void fail(String message) {
         if (isFinishing()) return;
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        setResult(RESULT_CANCELED,new Intent().putExtra("arError",message));
         finish();
     }
 
@@ -198,9 +224,9 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
             if(angle && points.size()==3) labels[2]=String.format(Locale.CHINA,"%.1f°",Geometry.value(mode,points));
             for(int i=0;i<points.size();i++) points.set(i,Geometry.toClip(vp,points.get(i)));
             runOnUiThread(() -> show(points, count, ready, value, labels));
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             running = false;
-            runOnUiThread(() -> fail("相机或 AR 跟踪中断，请重新进入测量"));
+            runOnUiThread(() -> fail(reason(e)));
         }
     }
 

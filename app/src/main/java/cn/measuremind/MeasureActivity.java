@@ -71,6 +71,15 @@ public class MeasureActivity extends BaseScreen {
     }
     protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==1 && data!=null && data.hasExtra("arError")){
+            source="AR";
+            new android.app.AlertDialog.Builder(this).setTitle("暂时无法使用 AR")
+                .setMessage(data.getStringExtra("arError"))
+                .setPositiveButton("重试",(dialog,id)->launch(true))
+                .setNegativeButton("照片测量",(dialog,id)->launch(false))
+                .setNeutralButton("返回",null).show();
+            return;
+        }
         if(result!=RESULT_OK||req!=1||data==null)return;
         double value=data.getDoubleExtra("value",0);
         if(!Double.isFinite(value)||value<=0){toast("没有得到有效结果");return;}
