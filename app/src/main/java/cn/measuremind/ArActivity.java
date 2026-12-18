@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import com.google.ar.core.*;
+import com.google.ar.core.exceptions.*;
 import java.util.ArrayList;
 import java.util.Locale;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -29,7 +30,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
     private TextView guide;
     private Button add, undo, accept;
     private String mode;
-    private boolean area, angle, installing, pendingAdd;
+    private boolean area, angle, pendingAdd;
     private volatile boolean running;
     private int width, height;
     private double reading;
@@ -50,19 +51,19 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
         guide = new TextView(this);
         guide.setGravity(Gravity.CENTER);
         guide.setTextColor(0xffffffff);
-        guide.setBackgroundColor(0xc0152830);
+        guide.setBackgroundColor(0xc0101114);
         guide.setTextSize(18);
         guide.setPadding(12, 40, 12, 32);
         guide.setText("正在启动 AR 相机");
         root.addView(guide, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(0xda152830);
+        bar.setBackgroundColor(0xda101114);
         bar.setPadding(16, 28, 16, 44);
         undo = button(bar, "撤销", v -> surface.queueEvent(() -> {
             if (!anchors.isEmpty()) anchors.remove(anchors.size() - 1).detach();
         }));
-        add = button(bar, "添加点", v -> surface.queueEvent(() -> pendingAdd = true));
-        accept = button(bar, "采用读数", v -> {
+        add = button(bar, "＋", v -> surface.queueEvent(() -> pendingAdd = true));
+        accept = button(bar, "完成", v -> {
             setResult(RESULT_OK, new Intent().putExtra("value", reading));
             finish();
         });
@@ -73,6 +74,13 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
     private Button button(LinearLayout bar, String text, View.OnClickListener action) {
         Button b = new Button(this);
         b.setText(text);
+        boolean primary="＋".equals(text);
+        b.setTextSize(primary?30:16);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(120);
+        bg.setColor(primary?0xffffd454:0xff34363d);
+        b.setBackground(bg);
+        b.setTextColor(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_enabled},{}},new int[]{primary?0xff101114:0xffffffff,primary?0x66101114:0x66ffffff}));
         b.setPadding(0, 0, 0, 0);
         b.setEnabled(false);
         b.setOnClickListener(action);
@@ -89,20 +97,51 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
         }
         try {
             if (session == null) {
-                if (ArCoreApk.getInstance().requestInstall(this, !installing)
-                        == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
-                    installing = true;
+                ArCoreApk.Availability status=ArCoreApk.getInstance().checkAvailability(this);
+                if(status==ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE ||
+                   status==ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED ||
+                   status==ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD){
+                    serviceHelp(status.name());
                     return;
                 }
                 session = new Session(this);
+                Config config=session.getConfig();
+                if(session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
+                    config.setDepthMode(Config.DepthMode.AUTOMATIC);
+                config.setFocusMode(Config.FocusMode.AUTO);
+                try {
+                    session.configure(config);
+                } catch (UnsupportedConfigurationException unsupported) {
+                    session.configure(new Config(session));
+                }
             }
             session.resume();
             surface.queueEvent(() -> running = true);
             surface.onResume();
-        } catch (Exception e) {
-            fail("无法启动 AR，请检查设备兼容性、AR 服务和相机占用情况");
+        } catch (Exception | LinkageError e) {
+            if(e instanceof UnavailableException || e instanceof LinkageError){
+                serviceHelp(e.getClass().getSimpleName());
+            } else fail(reason(e));
         }
     }
+
+    private void serviceHelp(String reason){
+        setResult(RESULT_CANCELED,new Intent().putExtra("service",reason));
+        finish();
+    }
+
+    private String reason(Throwable e) {
+        String hint;
+        if(e instanceof CameraNotAvailableException)
+            hint="相机不可用。请关闭占用摄像头的应用，并检查系统相机开关。";
+        else if(e instanceof SecurityException)
+            hint="系统拒绝相机访问，请检查应用权限。";
+        else if(e instanceof LinkageError)
+            hint="AR 原生库加载失败，请检查 AR 服务与系统版本。";
+        else hint="AR 会话中断，请重试。若再次失败，请截图保留下方信息。";
+        return hint+"\n\n"+android.os.Build.MODEL+" · Android "+android.os.Build.VERSION.RELEASE+"\n"+e.getClass().getSimpleName();
+    }
+
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
@@ -112,7 +151,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
 
     private void fail(String message) {
         if (isFinishing()) return;
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        setResult(RESULT_CANCELED,new Intent().putExtra("arError",message));
         finish();
     }
 
@@ -147,54 +186,69 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
             boolean tracked = camera.getTrackingState() == TrackingState.TRACKING;
             for (Anchor a : anchors) tracked &= a.getTrackingState() == TrackingState.TRACKING;
             HitResult target = null;
-            if (tracked && (area || anchors.size() < (angle ? 3 : 2))) {
+            if (tracked && (!angle || anchors.size()<3)) {
                 for (HitResult hit : frame.hitTest(width / 2f, height / 2f)) {
                     Trackable t = hit.getTrackable();
-                    if (t instanceof Plane && t.getTrackingState() == TrackingState.TRACKING
+                    if(t.getTrackingState()!=TrackingState.TRACKING) continue;
+                    if(!area && (t instanceof DepthPoint || (t instanceof Point &&
+                            ((Point)t).getOrientationMode()==Point.OrientationMode.ESTIMATED_SURFACE_NORMAL))){
+                        target=hit;
+                        break;
+                    }
+                    if (t instanceof Plane
                             && ((Plane) t).isPoseInPolygon(hit.getHitPose())) {
                         target = hit;
                         break;
                     }
                 }
             }
-            if (pendingAdd && target != null) anchors.add(target.createAnchor());
-            pendingAdd = false;
-            ArrayList<float[]> points = new ArrayList<>();
-            if (tracked) {
-                camera.getViewMatrix(view, 0);
-                camera.getProjectionMatrix(projection, 0, .05f, 100f);
-                Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
-                for (Anchor a : anchors) points.add(a.getPose().getTranslation());
+            if(pendingAdd && target!=null){
+                try { anchors.add(target.createAnchor()); }
+                catch(com.google.ar.core.exceptions.NotTrackingException | com.google.ar.core.exceptions.ResourceExhaustedException ignored) {}
+                target=null;
             }
-            double value = Geometry.value(mode, points);
-            for (int i = 0; i < points.size(); i++) points.set(i, Geometry.toClip(vp, points.get(i)));
-            int count = anchors.size();
-            boolean ready = target != null && (area || count < (angle ? 3 : 2));
-            runOnUiThread(() -> show(points, count, ready, value));
-        } catch (Exception e) {
+            pendingAdd=false;
+            ArrayList<float[]> points=new ArrayList<>();
+            if(tracked){
+                camera.getViewMatrix(view,0);
+                camera.getProjectionMatrix(projection,0,.05f,100f);
+                Matrix.multiplyMM(vp,0,projection,0,view,0);
+                for(Anchor anchor:anchors) points.add(anchor.getPose().getTranslation());
+            }
+            double value=Geometry.value(mode,points);
+            int count=anchors.size();
+            boolean ready=target!=null;
+            if(ready && count>0 && !area) points.add(target.getHitPose().getTranslation());
+            String[] labels=new String[points.size()];
+            if(!angle && !area) for(int i=1;i<points.size();i++)
+                labels[i]=String.format(Locale.CHINA,"%.1f cm",100*Geometry.distance(points.get(i-1),points.get(i)));
+            if(angle && points.size()==3) labels[2]=String.format(Locale.CHINA,"%.1f°",Geometry.value(mode,points));
+            for(int i=0;i<points.size();i++) points.set(i,Geometry.toClip(vp,points.get(i)));
+            runOnUiThread(() -> show(points, count, ready, value, labels));
+        } catch (Exception | LinkageError e) {
             running = false;
-            runOnUiThread(() -> fail("相机或 AR 跟踪中断，请重新进入测量"));
+            runOnUiThread(() -> fail(reason(e)));
         }
     }
 
-    private void show(ArrayList<float[]> clips, int n, boolean ready, double value) {
+    private void show(ArrayList<float[]> clips, int n, boolean ready, double value, String[] labels) {
         reading = value;
         undo.setEnabled(n > 0);
         add.setEnabled(ready);
         accept.setEnabled(value > 0 && Double.isFinite(value));
         String instruction;
         if (clips.size() < n) instruction = "请移回已选点附近，或撤销后重选";
-        else if (!area && n == (angle ? 3 : 2)) instruction = "确认读数或撤销重选";
+        else if (angle && n==3) instruction = "确认读数或撤销重选";
         else if (!ready) instruction = "缓慢移动手机，让准星对准有纹理的平面";
         else if (area) instruction = "沿同一平面依次选取角点，至少选 3 点";
         else if (angle) instruction = new String[]{"选取第一条边上的点", "选取角的顶点", "选取另一条边上的点"}[n];
-        else instruction = n == 0 ? "选取起点" : "选取终点";
+        else instruction = n == 0 ? "选取起点" : "继续加点，或完成测量";
         String label = accept.isEnabled()
-                ? String.format(Locale.CHINA, area ? "%.3f m²" : angle ? "%.1f°" : "%.3f m", value)
+                ? String.format(Locale.CHINA, area ? "%.3f m²" : angle ? "%.1f°" : "累计 %.1f cm", area||angle?value:value*100)
                 : "已选 " + n + " 点";
         String text = label + "\n" + instruction;
         if (!text.contentEquals(guide.getText())) guide.setText(text);
-        overlay.clips = clips;
+        overlay.labels=labels; overlay.count=n; overlay.clips = clips;
         overlay.invalidate();
     }
 
@@ -203,6 +257,7 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
         final float dp = getResources().getDisplayMetrics().density;
         ArrayList<float[]> clips = new ArrayList<>();
 
+        int count; String[] labels={};
         Overlay() { super(ArActivity.this); }
 
         @Override protected void onDraw(Canvas c) {
@@ -219,7 +274,22 @@ public final class ArActivity extends Activity implements GLSurfaceView.Renderer
                 float[] q = clips.get(i == 0 ? clips.size() - 1 : i - 1);
                 if (q[3] >= .05f) c.drawLine(px, py, x * (1 + q[0] / q[3]), y * (1 - q[1] / q[3]), pen);
             }
-            pen.setColor(add.isEnabled() ? 0xff32faba : 0xffffffff);
+            pen.setTextSize(15*dp);
+            pen.setTextAlign(Paint.Align.CENTER);
+            for(int i=1;i<labels.length;i++){
+                if(labels[i]==null) continue;
+                float[][] segment=Geometry.clipSegment(clips.get(i-1),clips.get(i),.05f);
+                if(segment==null)continue;
+                float[] a=segment[0],b=segment[1];
+                float w=pen.measureText(labels[i])/2+10*dp;
+                float mx=Math.max(w,Math.min(2*x-w,x*(1+(a[0]/a[3]+b[0]/b[3])/2)));
+                float my=Math.max(80*dp,Math.min(2*y-92*dp,y*(1-(a[1]/a[3]+b[1]/b[3])/2)));
+                pen.setColor(i>=count?0xffffd454:0xee17181a);
+                c.drawRoundRect(mx-w,my-15*dp,mx+w,my+15*dp,15*dp,15*dp,pen);
+                pen.setColor(i>=count?0xff101114:0xffffffff);
+                c.drawText(labels[i],mx,my+5*dp,pen);
+            }
+            pen.setColor(add.isEnabled() ? 0xffffd454 : 0xffffffff);
             c.drawCircle(x, y, 3 * dp, pen);
             pen.setStyle(Paint.Style.STROKE);
             c.drawCircle(x, y, 14 * dp, pen);

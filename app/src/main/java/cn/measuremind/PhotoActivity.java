@@ -22,6 +22,7 @@ public final class PhotoActivity extends Activity {
     private float dp;
     private double scale, value;
     private Photo photo;
+    private File shot;
     private TextView guide;
     private Button pick, done, undo;
 
@@ -34,11 +35,11 @@ public final class PhotoActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setFitsSystemWindows(true);
-        root.setBackgroundColor(0xfff2faf8);
+        root.setBackgroundColor(0xff151518);
         guide = new TextView(this);
         guide.setGravity(Gravity.CENTER);
         guide.setTextSize(17);
-        guide.setTextColor(0xff075950);
+        guide.setTextColor(0xfffafafa);
         guide.setMinLines(2);
         int pad = (int)(14 * dp);
         guide.setPadding(pad, pad, pad, pad);
@@ -55,6 +56,12 @@ public final class PhotoActivity extends Activity {
                 Toast.makeText(this, "未找到系统文件选择器", Toast.LENGTH_SHORT).show();
             }
         });
+        boolean capture=getIntent().getBooleanExtra("capture",false);
+        if(capture){
+            shot=new File(new File(getCacheDir(),"shots"),state==null?
+                java.util.UUID.randomUUID()+".jpg":state.getString("file"));
+            button(row,"拍照",v->capturePhoto());
+        }
         undo = button(row, "撤销", v -> {
             if (!points.isEmpty()) points.remove(points.size() - 1);
             else if (!reference.isEmpty()) {
@@ -68,16 +75,46 @@ public final class PhotoActivity extends Activity {
             setResult(RESULT_OK, new Intent().putExtra("value", value));
             finish();
         });
-        done.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00796b));
-        done.setTextColor(Color.WHITE);
+        done.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd34e));
+        done.setTextColor(Color.BLACK);
         setContentView(root);
         reset();
-        if (state == null) pick.performClick();
+        if(state==null){
+            if(capture) capturePhoto();
+            else pick.performClick();
+        } else if(shot!=null && state.getBoolean("loaded") && shot.length()>0) load(Uri.fromFile(shot));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        if(shot!=null){
+            state.putString("file",shot.getName());
+            state.putBoolean("loaded",photo.image!=null);
+        }
+    }
+
+    @Override protected void onDestroy(){
+        if(isFinishing() && shot!=null) shot.delete();
+        super.onDestroy();
+    }
+
+    private void capturePhoto(){
+        if(!pick.isEnabled())return;
+        try {
+            shot.getParentFile().mkdirs();
+            Uri output=androidx.core.content.FileProvider.getUriForFile(this,"cn.measuremind.capture",shot);
+            Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,output)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(camera,2);
+        } catch(RuntimeException e){
+            guide.setText("无法打开相机，请选照片测量");
+        }
     }
 
     private Button button(LinearLayout row, String text, View.OnClickListener listener) {
         Button button = new Button(this);
-        button.setText(text);
+        button.setText(text); button.setTextColor(Color.WHITE); button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff343438));
         button.setPadding(0, 0, 0, 0);
         button.setOnClickListener(listener);
         row.addView(button, new LinearLayout.LayoutParams(0, (int)(56 * dp), 1));
@@ -86,12 +123,17 @@ public final class PhotoActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != 1 || result != RESULT_OK || data == null || data.getData() == null) return;
+        if(result!=RESULT_OK)return;
+        if(request==2 && shot!=null)load(Uri.fromFile(shot));
+        else if(request==1 && data!=null && data.getData()!=null)load(data.getData());
+    }
+
+    private void load(Uri uri){
         pick.setEnabled(false);
         guide.setText("正在读取照片…");
         new Thread(() -> {
             try {
-                Bitmap image = decode(data.getData());
+                Bitmap image = decode(uri);
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     photo.image = image;
@@ -183,9 +225,9 @@ public final class PhotoActivity extends Activity {
         else if (scale == 0) guide.setText("点选已知长度的两个端点  " + reference.size()
                 + "/2\n参照物与待测物须在同一平面，避免斜拍");
         else if (ready) guide.setText(String.format(Locale.CHINA,
-                area ? "约 %.2f cm²\n可继续添加顶点" : angle ? "约 %.1f°" : "约 %.2f cm",
+                area ? "约 %.2f cm²\n可继续添加顶点" : angle ? "约 %.1f°" : "累计 %.2f cm · 可继续加点",
                 value * (area ? 10000 : angle ? 1 : 100)));
-        else if (angle) guide.setText("依次点击边上的点、角顶点、另一边上的点\n已选 " + points.size() + "/3");
+        else if (angle) guide.setText("平面角度 · 依次点击边上的点、角顶点、另一边上的点\n已选 " + points.size() + "/3");
         else if (area) guide.setText("沿轮廓依次点击至少三个顶点，避免交叉\n已选 " + points.size() + " 点，自动闭合");
         else guide.setText("点击待测线段的两个端点  " + points.size() + "/2");
         photo.invalidate();
@@ -199,7 +241,7 @@ public final class PhotoActivity extends Activity {
 
         Photo() {
             super(PhotoActivity.this);
-            setBackgroundColor(0xff102c30);
+            setBackgroundColor(0xff09090b);
             paint.setStrokeWidth(3 * dp);
             paint.setTextSize(15 * dp);
             paint.setFakeBoldText(true);
@@ -237,7 +279,7 @@ public final class PhotoActivity extends Activity {
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (image == null || !pick.isEnabled()) return false;
             if (e.getAction() != MotionEvent.ACTION_UP || !frame.contains(e.getX(), e.getY())) return true;
-            if (!area && points.size() >= (angle ? 3 : 2)) return true;
+            if (angle && points.size() >= 3) return true;
             List<float[]> list = scale == 0 ? reference : points;
             float[] p = {(e.getX() - frame.left) / zoom, (e.getY() - frame.top) / zoom, 0};
             for (float[] previous : list)

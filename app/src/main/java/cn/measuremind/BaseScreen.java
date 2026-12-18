@@ -12,7 +12,7 @@ import android.widget.*;
 import java.util.Locale;
 
 public abstract class BaseScreen extends Activity {
-    static final int INK=0xff17332f, MUTED=0xff526d68, TEAL=0xff08695b, LIME=0xffd8fa88;
+    static final int INK=0xfff6f6f7, MUTED=0xffb3b5bd, TEAL=0xffffd454;
     static final String[] MODES={"length","area","angle"}, NAMES={"长度","面积","角度"};
     LinearLayout body;
     Classroom db;
@@ -27,7 +27,7 @@ public abstract class BaseScreen extends Activity {
     void go(Class<?> screen){startActivity(new Intent(this,screen));}
     void page(String title,String sub){
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(0xfff4f7f4);
+        scroll.setBackgroundColor(0xff101114);
         scroll.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
@@ -37,7 +37,7 @@ public abstract class BaseScreen extends Activity {
         body.setPadding(dp(20),dp(18),dp(20),dp(36));
         scroll.addView(body);
         setContentView(scroll);
-        TextView back=text(body,this instanceof MainActivity?"量知    /    MEASUREMIND":"‹   返回",15,TEAL,true);
+        TextView back=text(body,this instanceof MainActivity?"量知     MEASUREMIND":"‹   返回",15,TEAL,true);
         back.setMinHeight(dp(44));
         if(!(this instanceof MainActivity)) back.setOnClickListener(v->finish());
         text(body,title,28,INK,true);
@@ -45,14 +45,14 @@ public abstract class BaseScreen extends Activity {
         gap(body,8);
     }
     void gap(ViewGroup p,int n){p.addView(new Space(this),-1,dp(n));}
-    LinearLayout card(){return card(Color.WHITE);}
+    LinearLayout card(){return card(0xff1e2025);}
     LinearLayout card(int color){
         gap(body,12);
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(18),dp(15),dp(18),dp(16));
         GradientDrawable g=new GradientDrawable();
-        g.setColor(color);g.setCornerRadius(dp(22));g.setStroke(dp(1),0x10114f40);
+        g.setColor(color);g.setCornerRadius(dp(22));g.setStroke(dp(1),0x0affffff);
         box.setBackground(g); body.addView(box,-1,-2);
         return box;
     }
@@ -68,7 +68,7 @@ public abstract class BaseScreen extends Activity {
     Button button(ViewGroup p,String s,int icon,View.OnClickListener click){
         gap(p,10);
         Button b=new Button(this);
-        b.setBackgroundResource(R.drawable.bg_pill);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),getDrawable(R.drawable.bg_pill),null));
         b.setTextColor(Color.WHITE); b.setTextSize(16);b.setText(s);b.setAllCaps(false);
         b.setPadding(dp(18),dp(8),dp(18),dp(8));b.setMinHeight(dp(50));
         if(icon!=0)b.setCompoundDrawablesWithIntrinsicBounds(icon,0,0,0);

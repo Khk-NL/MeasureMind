@@ -66,9 +66,16 @@ public class GeometryTest {
         float[] id = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         assertArrayEquals(new float[]{1,2,3,1}, Geometry.toClip(id, new float[]{1,2,3}), EPS);
     }
+    @Test public void spatialAngleAndUndo() {
+        List<float[]> p=Arrays.asList(new float[]{1,0,0},new float[]{0,0,0},new float[]{1,0,1});
+        assertEquals(45, Geometry.value("angle",p), 0.001);
+        assertEquals(1+Math.sqrt(2), Geometry.value("length",p), EPS);
+        assertEquals(1, Geometry.value("length",p.subList(0,2)), EPS);
+        assertEquals(0, Geometry.value("length",p.subList(0,1)), EPS);
+    }
     @Test public void sharedMeasurementModes() {
         List<float[]> p=Arrays.asList(new float[]{3,0,0},new float[]{0,0,0},new float[]{0,4,0});
-        assertEquals(3, Geometry.value("length",p), EPS);
+        assertEquals(7, Geometry.value("length",p), EPS);
         assertEquals(6, Geometry.value("area",p), EPS);
         assertEquals(90, Geometry.value("angle",p), EPS);
         assertEquals(0, Geometry.value("angle",p.subList(0,2)), EPS);
