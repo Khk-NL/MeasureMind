@@ -2,11 +2,12 @@ package cn.measuremind;
 
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.os.Bundle;
 import android.widget.*;
 
 public class MainActivity extends BaseScreen {
-    protected void onResume(){
-        super.onResume();
+    protected void onCreate(Bundle state){
+        super.onCreate(state);
         page("身边的数学","先猜一猜，再用镜头验证。");
         LinearLayout hero=card(0xff104d43);
         text(hero,"01    /    测量工具",13,LIME,true);
@@ -27,7 +28,8 @@ public class MainActivity extends BaseScreen {
     }
     String license(){
         try(java.util.Scanner s=new java.util.Scanner(getAssets().open("pixel-license.txt"),"UTF-8")){
-            return "测量结果仅供学习。数据保存在本机。\n\nAR 模式使用 Google Play Services for AR，由 Google 提供并按其隐私政策处理相关数据。\nhttps://policies.google.com/privacy\n\nPixel Measure\n"+s.useDelimiter("\\A").next();
+            String text=s.useDelimiter("\\A").hasNext()?s.next():"";
+            return "测量结果仅供学习。数据保存在本机。\n\nAR 模式使用 Google Play Services for AR，由 Google 提供并按其隐私政策处理相关数据。\nhttps://policies.google.com/privacy\n\nPixel Measure\n"+text;
         }catch(Exception e){return "Pixel Measure · MIT · Yaakov Trout";}
     }
 }

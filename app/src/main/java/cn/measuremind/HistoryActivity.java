@@ -1,30 +1,34 @@
 package cn.measuremind;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.database.Cursor;
+import android.os.Bundle;
 import android.widget.*;
 import java.text.DateFormat;
 import java.util.*;
 
 public class HistoryActivity extends BaseScreen {
-    protected void onCreate(android.os.Bundle state){
+    private Spinner spinner;
+
+    protected void onCreate(Bundle state){
         super.onCreate(state);
         page("测量记录","按昵称查看本机记录，最新结果排在前面。");
         List<String> names=new ArrayList<>();names.add("全部同学");
         try(Cursor c=db.query("SELECT DISTINCT student FROM results ORDER BY student")){
             while(c.moveToNext())names.add(c.getString(0));
         }
-        Spinner s=new Spinner(this);
-        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
-        body.addView(s,-1,dp(52));
+        spinner=new Spinner(this);
+        spinner.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+        body.addView(spinner,-1,dp(52));
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
         body.addView(list,-1,-2);
         StringBuilder summary=new StringBuilder();
-        s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> a){}
             public void onItemSelected(AdapterView<?> a,android.view.View v,int index,long id){
                 list.removeAllViews();summary.setLength(0);
-                String sql="SELECT student,coalesce(title,'自由测量'),r.mode,estimate,value,created,source FROM results r LEFT JOIN tasks t ON r.task=t.id WHERE ?='0' OR student=? ORDER BY r.id DESC";
+                String sql="SELECT student,coalesce(title,'自由测量'),r.mode,estimate,value,created,coalesce(source,'') FROM results r LEFT JOIN tasks t ON r.task=t.id WHERE ?='0' OR student=? ORDER BY r.id DESC";
                 try(Cursor c=db.query(sql,""+index,names.get(index))){
                     while(c.moveToNext()){
                         String m=c.getString(2);
@@ -39,9 +43,24 @@ public class HistoryActivity extends BaseScreen {
                     }
                 }
                 if(summary.length()==0) text(list,"还没有记录。完成一次测量后再来看看。",15,MUTED,false);
-                else button(list,"分享当前记录",R.drawable.ic_share,w->startActivity(Intent.createChooser(
-                    new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,summary.toString()),"分享记录")));
+                else button(list,"分享当前记录",R.drawable.ic_share,w->{
+                    try{
+                        startActivity(Intent.createChooser(
+                            new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,summary.toString()),"分享记录"));
+                    }catch(ActivityNotFoundException ex){
+                        toast("未找到可用于分享的应用");
+                    }
+                });
             }
         });
+        if(state!=null){
+            int saved=state.getInt("selected",0);
+            if(saved>=0&&saved<names.size()) spinner.setSelection(saved);
+        }
+    }
+
+    protected void onSaveInstanceState(Bundle b){
+        if(spinner!=null) b.putInt("selected",spinner.getSelectedItemPosition());
+        super.onSaveInstanceState(b);
     }
 }
