@@ -73,4 +73,23 @@ public class GeometryTest {
         assertEquals(90, Geometry.value("angle",p), EPS);
         assertEquals(0, Geometry.value("angle",p.subList(0,2)), EPS);
     }
+
+    @Test public void value_nullModeDefaultsToLength() {
+        List<float[]> p = Arrays.asList(new float[]{0,0,0}, new float[]{3,4,0});
+        assertEquals(5, Geometry.value(null, p), EPS);
+        assertEquals(0, Geometry.value("length", null), EPS);
+        assertEquals(0, Geometry.polygonArea(null), EPS);
+    }
+
+    @Test public void angle_edgeCases() {
+        // Straight line (180 degrees)
+        List<float[]> straight = Arrays.asList(new float[]{-1,0,0}, new float[]{0,0,0}, new float[]{1,0,0});
+        assertEquals(180, Geometry.value("angle", straight), EPS);
+        // Zero degrees (same direction)
+        List<float[]> zero = Arrays.asList(new float[]{2,0,0}, new float[]{0,0,0}, new float[]{5,0,0});
+        assertEquals(0, Geometry.value("angle", zero), EPS);
+        // Coincident vertex returns 0, not NaN
+        List<float[]> dup = Arrays.asList(new float[]{0,0,0}, new float[]{0,0,0}, new float[]{1,0,0});
+        assertEquals(0, Geometry.value("angle", dup), EPS);
+    }
 }

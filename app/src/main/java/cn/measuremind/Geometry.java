@@ -23,8 +23,8 @@ public final class Geometry {
      * orientation (floor, wall, table) and for concave, non-self-intersecting polygons.
      */
     public static float polygonArea(java.util.List<float[]> pts) {
+        if (pts == null || pts.size() < 3) return 0f;
         int n = pts.size();
-        if (n < 3) return 0f;
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < n; i++) {
             float[] c = pts.get(i), d = pts.get((i + 1) % n);
@@ -95,14 +95,21 @@ public final class Geometry {
         return ain ? new float[][] {a, q} : new float[][] {q, b};
     }
     public static double value(String mode, java.util.List<float[]> p) {
-        if (p.size()<2) return 0;
-        float[] a=p.get(0), b=p.get(1);
-        if ("length".equals(mode)) return distance(a,b);
+        if (p == null || p.size() < 2) return 0;
+        float[] a = p.get(0), b = p.get(1);
         if ("area".equals(mode)) return polygonArea(p);
-        if (p.size()<3) return 0;
-        float[] c=p.get(2);
-        double u=distance(a,b), v=distance(b,c), w=distance(a,c);
-        if (u*v==0) return 0;
-        return Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,(u*u+v*v-w*w)/(2*u*v)))));
+        if ("angle".equals(mode)) {
+            if (p.size() < 3) return 0;
+            float[] c = p.get(2);
+            double bax = a[0] - b[0], bay = a[1] - b[1], baz = a[2] - b[2];
+            double bcx = c[0] - b[0], bcy = c[1] - b[1], bcz = c[2] - b[2];
+            if (bax * bax + bay * bay + baz * baz == 0 || bcx * bcx + bcy * bcy + bcz * bcz == 0) return 0;
+            double dot = bax * bcx + bay * bcy + baz * bcz;
+            double cx = bay * bcz - baz * bcy;
+            double cy = baz * bcx - bax * bcz;
+            double cz = bax * bcy - bay * bcx;
+            return Math.toDegrees(Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), dot));
+        }
+        return distance(a, b);
     }
 }
