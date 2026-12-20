@@ -68,6 +68,31 @@ public final class Geometry {
     }
 
     /**
+     * Intersects a ray ({@code rayOrigin} + t * {@code rayDir}) with a plane defined by
+     * {@code planeOrigin} and unit {@code planeNormal}. Returns null if the ray is nearly
+     * parallel to the plane or hits outside [{@code minDist}, {@code maxDist}].
+     */
+    public static float[] rayPlaneIntersect(
+            float[] rayOrigin, float[] rayDir,
+            float[] planeOrigin, float[] planeNormal,
+            float minDist, float maxDist) {
+        double denom = rayDir[0] * (double) planeNormal[0]
+                + rayDir[1] * (double) planeNormal[1]
+                + rayDir[2] * (double) planeNormal[2];
+        if (Math.abs(denom) < 0.05) return null;
+        double dx = planeOrigin[0] - (double) rayOrigin[0];
+        double dy = planeOrigin[1] - (double) rayOrigin[1];
+        double dz = planeOrigin[2] - (double) rayOrigin[2];
+        double t = (dx * planeNormal[0] + dy * planeNormal[1] + dz * planeNormal[2]) / denom;
+        if (!Double.isFinite(t) || t < minDist || t > maxDist) return null;
+        return new float[] {
+            (float) (rayOrigin[0] + t * rayDir[0]),
+            (float) (rayOrigin[1] + t * rayDir[1]),
+            (float) (rayOrigin[2] + t * rayDir[2])
+        };
+    }
+
+    /**
      * Projects a world point with a column-major 4x4 view-projection matrix.
      * Returns {x, y, z, w} in clip space.
      */

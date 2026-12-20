@@ -92,4 +92,32 @@ public class GeometryTest {
         List<float[]> dup = Arrays.asList(new float[]{0,0,0}, new float[]{0,0,0}, new float[]{1,0,0});
         assertEquals(0, Geometry.value("angle", dup), EPS);
     }
+
+    @Test public void rayPlaneIntersect_hitsAndRejects() {
+        // Camera at (0, 1, 0) looking down at 45 deg toward horizontal plane y = 0
+        float invSqrt2 = (float) (1.0 / Math.sqrt(2.0));
+        float[] hit = Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, -invSqrt2, -invSqrt2},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f);
+        assertNotNull(hit);
+        assertEquals(0f, hit[0], EPS);
+        assertEquals(0f, hit[1], EPS);
+        assertEquals(-1f, hit[2], EPS);
+        // Parallel ray is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, 0, -1},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+        // Behind camera is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, 1, 0},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+        // Beyond maxDist is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 10, 0}, new float[]{0, -1, 0},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+    }
 }
