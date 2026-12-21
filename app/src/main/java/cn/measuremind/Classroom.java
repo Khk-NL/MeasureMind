@@ -20,5 +20,8 @@ final class Classroom extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db,int from,int to) { if(from<2) demo(db); }
     Cursor query(String sql,String... args) { return getReadableDatabase().rawQuery(sql,args); }
     void exec(String sql,Object... args) { getWritableDatabase().execSQL(sql,args); }
-    static double error(double guess,double measured) {return 100*Math.abs(guess-measured)/measured;}
+    static double error(double guess,double measured) {
+        if (!(measured > 0) || !Double.isFinite(measured) || !Double.isFinite(guess)) return 0;
+        return 100 * Math.abs(guess - measured) / measured;
+    }
 }

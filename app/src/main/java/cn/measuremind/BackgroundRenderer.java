@@ -51,7 +51,7 @@ final class BackgroundRenderer {
     private static final float[] LOCAL = {-1f, -1f, +1f, -1f, -1f, +1f, +1f, +1f};
 
     private final FloatBuffer loupeSrc = direct(8), loupeTex = direct(8), loupeDst = direct(8), loupeLocal = direct(8);
-    private int loupeProgram, lPosition, lTexCoord, lLocal;
+    private int loupeProgram, lPosition, lTexCoord, lLocal, lTexture;
 
     private static FloatBuffer direct(int n) {
         return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -63,6 +63,8 @@ final class BackgroundRenderer {
     private int program;
     private int aPosition;
     private int aTexCoord;
+    private int uTexture;
+    private boolean texCoordsInitialized;
 
     BackgroundRenderer() {
         quadCoords = ByteBuffer.allocateDirect(QUAD_NDC.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -73,6 +75,7 @@ final class BackgroundRenderer {
     int getTextureId() { return textureId; }
 
     void createOnGlThread() {
+        texCoordsInitialized = false;
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
         textureId = tex[0];
@@ -83,22 +86,17 @@ final class BackgroundRenderer {
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
 
-        int vs = compile(GLES20.GL_VERTEX_SHADER, VS);
-        int fs = compile(GLES20.GL_FRAGMENT_SHADER, FS);
-        program = GLES20.glCreateProgram();
-        GLES20.glAttachShader(program, vs);
-        GLES20.glAttachShader(program, fs);
-        GLES20.glLinkProgram(program);
+        program = linkProgram(VS, FS);
         aPosition = GLES20.glGetAttribLocation(program, "a_Position");
         aTexCoord = GLES20.glGetAttribLocation(program, "a_TexCoord");
+        uTexture = GLES20.glGetUniformLocation(program, "u_Texture");
 
-        loupeProgram = GLES20.glCreateProgram();
-        GLES20.glAttachShader(loupeProgram, compile(GLES20.GL_VERTEX_SHADER, LOUPE_VS));
-        GLES20.glAttachShader(loupeProgram, compile(GLES20.GL_FRAGMENT_SHADER, LOUPE_FS));
-        GLES20.glLinkProgram(loupeProgram);
+        loupeProgram = linkProgram(LOUPE_VS, LOUPE_FS);
         lPosition = GLES20.glGetAttribLocation(loupeProgram, "a_Position");
         lTexCoord = GLES20.glGetAttribLocation(loupeProgram, "a_TexCoord");
         lLocal = GLES20.glGetAttribLocation(loupeProgram, "a_Local");
+        lTexture = GLES20.glGetUniformLocation(loupeProgram, "u_Texture");
+        loupeLocal.position(0);
         loupeLocal.put(LOCAL).position(0);
     }
 
@@ -109,7 +107,7 @@ final class BackgroundRenderer {
      * loupe shows exactly what is under the point.
      */
     void drawLoupe(Frame frame, int w, int h, float srcX, float srcY, float dstX, float dstY, float r, float zoom) {
-        if (frame.getTimestamp() == 0 || w == 0 || h == 0) return;
+        if (loupeProgram == 0 || textureId < 0 || frame.getTimestamp() == 0 || w == 0 || h == 0) return;
         float sx = srcX / w * 2f - 1f, sy = 1f - srcY / h * 2f;
         float hx = (r / zoom) / w * 2f, hy = (r / zoom) / h * 2f;
         loupeSrc.position(0);
@@ -128,6 +126,7 @@ final class BackgroundRenderer {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
         GLES20.glUseProgram(loupeProgram);
+        GLES20.glUniform1i(lTexture, 0);
         GLES20.glVertexAttribPointer(lPosition, 2, GLES20.GL_FLOAT, false, 0, loupeDst);
         GLES20.glVertexAttribPointer(lTexCoord, 2, GLES20.GL_FLOAT, false, 0, loupeTex);
         GLES20.glVertexAttribPointer(lLocal, 2, GLES20.GL_FLOAT, false, 0, loupeLocal);
@@ -156,12 +155,14 @@ final class BackgroundRenderer {
     }
 
     void draw(Frame frame) {
-        if (frame.hasDisplayGeometryChanged()) {
+        if (program == 0 || textureId < 0) return;
+        if (!texCoordsInitialized || frame.hasDisplayGeometryChanged()) {
             quadCoords.position(0);
             quadTexCoords.position(0);
             frame.transformCoordinates2d(
                     Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quadCoords,
                     Coordinates2d.TEXTURE_NORMALIZED, quadTexCoords);
+            texCoordsInitialized = true;
         }
         if (frame.getTimestamp() == 0) return; // camera has not produced a frame yet
 
@@ -172,6 +173,7 @@ final class BackgroundRenderer {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
         GLES20.glUseProgram(program);
+        GLES20.glUniform1i(uTexture, 0);
         GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 0, quadCoords);
         GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, quadTexCoords);
         GLES20.glEnableVertexAttribArray(aPosition);
@@ -181,6 +183,25 @@ final class BackgroundRenderer {
         GLES20.glDisableVertexAttribArray(aTexCoord);
         GLES20.glDepthMask(true);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+
+    private static int linkProgram(String vsSrc, String fsSrc) {
+        int vs = compile(GLES20.GL_VERTEX_SHADER, vsSrc);
+        int fs = compile(GLES20.GL_FRAGMENT_SHADER, fsSrc);
+        int prog = GLES20.glCreateProgram();
+        GLES20.glAttachShader(prog, vs);
+        GLES20.glAttachShader(prog, fs);
+        GLES20.glLinkProgram(prog);
+        GLES20.glDeleteShader(vs);
+        GLES20.glDeleteShader(fs);
+        int[] ok = new int[1];
+        GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
+        if (ok[0] == 0) {
+            String log = GLES20.glGetProgramInfoLog(prog);
+            GLES20.glDeleteProgram(prog);
+            throw new IllegalStateException("Program link failed: " + log);
+        }
+        return prog;
     }
 
     private static int compile(int type, String src) {

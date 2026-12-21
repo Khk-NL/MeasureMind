@@ -23,8 +23,8 @@ public final class Geometry {
      * orientation (floor, wall, table) and for concave, non-self-intersecting polygons.
      */
     public static float polygonArea(java.util.List<float[]> pts) {
+        if (pts == null || pts.size() < 3) return 0f;
         int n = pts.size();
-        if (n < 3) return 0f;
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < n; i++) {
             float[] c = pts.get(i), d = pts.get((i + 1) % n);
@@ -68,6 +68,31 @@ public final class Geometry {
     }
 
     /**
+     * Intersects a ray ({@code rayOrigin} + t * {@code rayDir}) with a plane defined by
+     * {@code planeOrigin} and unit {@code planeNormal}. Returns null if the ray is nearly
+     * parallel to the plane or hits outside [{@code minDist}, {@code maxDist}].
+     */
+    public static float[] rayPlaneIntersect(
+            float[] rayOrigin, float[] rayDir,
+            float[] planeOrigin, float[] planeNormal,
+            float minDist, float maxDist) {
+        double denom = rayDir[0] * (double) planeNormal[0]
+                + rayDir[1] * (double) planeNormal[1]
+                + rayDir[2] * (double) planeNormal[2];
+        if (Math.abs(denom) < 0.05) return null;
+        double dx = planeOrigin[0] - (double) rayOrigin[0];
+        double dy = planeOrigin[1] - (double) rayOrigin[1];
+        double dz = planeOrigin[2] - (double) rayOrigin[2];
+        double t = (dx * planeNormal[0] + dy * planeNormal[1] + dz * planeNormal[2]) / denom;
+        if (!Double.isFinite(t) || t < minDist || t > maxDist) return null;
+        return new float[] {
+            (float) (rayOrigin[0] + t * rayDir[0]),
+            (float) (rayOrigin[1] + t * rayDir[1]),
+            (float) (rayOrigin[2] + t * rayDir[2])
+        };
+    }
+
+    /**
      * Projects a world point with a column-major 4x4 view-projection matrix.
      * Returns {x, y, z, w} in clip space.
      */
@@ -95,14 +120,21 @@ public final class Geometry {
         return ain ? new float[][] {a, q} : new float[][] {q, b};
     }
     public static double value(String mode, java.util.List<float[]> p) {
-        if (p.size()<2) return 0;
-        float[] a=p.get(0), b=p.get(1);
-        if ("length".equals(mode)) return pathLength(p,false);
+        if (p == null || p.size() < 2) return 0;
+        float[] a = p.get(0), b = p.get(1);
         if ("area".equals(mode)) return polygonArea(p);
-        if (p.size()<3) return 0;
-        float[] c=p.get(2);
-        double u=distance(a,b), v=distance(b,c), w=distance(a,c);
-        if (u*v==0) return 0;
-        return Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,(u*u+v*v-w*w)/(2*u*v)))));
+        if ("angle".equals(mode)) {
+            if (p.size() < 3) return 0;
+            float[] c = p.get(2);
+            double bax = a[0] - b[0], bay = a[1] - b[1], baz = a[2] - b[2];
+            double bcx = c[0] - b[0], bcy = c[1] - b[1], bcz = c[2] - b[2];
+            if (bax * bax + bay * bay + baz * baz == 0 || bcx * bcx + bcy * bcy + bcz * bcz == 0) return 0;
+            double dot = bax * bcx + bay * bcy + baz * bcz;
+            double cx = bay * bcz - baz * bcy;
+            double cy = baz * bcx - bax * bcz;
+            double cz = bax * bcy - bay * bcx;
+            return Math.toDegrees(Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), dot));
+        }
+        return "length".equals(mode) ? pathLength(p,false) : distance(a,b);
     }
 }

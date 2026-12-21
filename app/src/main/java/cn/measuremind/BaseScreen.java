@@ -5,6 +5,7 @@ import android.content.*;
 import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.*;
@@ -17,7 +18,7 @@ public abstract class BaseScreen extends Activity {
     LinearLayout body;
     Classroom db;
     protected void onCreate(Bundle b){super.onCreate(b); db=new Classroom(this);}
-    protected void onDestroy(){db.close();super.onDestroy();}
+    protected void onDestroy(){if(db!=null)db.close();super.onDestroy();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     static String label(String m){return "area".equals(m)?"面积":"angle".equals(m)?"角度":"长度";}
     static String unit(String m){return "area".equals(m)?"cm²":"angle".equals(m)?"°":"cm";}
@@ -28,8 +29,15 @@ public abstract class BaseScreen extends Activity {
     void page(String title,String sub){
         ScrollView scroll=new ScrollView(this);
         scroll.setBackgroundColor(0xff101114);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
         scroll.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            if(Build.VERSION.SDK_INT>=30){
+                Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                v.setPadding(in.left,in.top,in.right,in.bottom);
+            }else{
+                v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            }
             return i;
         });
         body=new LinearLayout(this);
@@ -37,7 +45,8 @@ public abstract class BaseScreen extends Activity {
         body.setPadding(dp(20),dp(18),dp(20),dp(36));
         scroll.addView(body);
         setContentView(scroll);
-        TextView back=text(body,this instanceof MainActivity?"量知     MEASUREMIND":"‹   返回",15,TEAL,true);
+        scroll.requestApplyInsets();
+        TextView back=text(body,this instanceof MainActivity?"量知    /    MEASUREMIND":"‹   返回",15,TEAL,true);
         back.setMinHeight(dp(44));
         if(!(this instanceof MainActivity)) back.setOnClickListener(v->finish());
         text(body,title,28,INK,true);
@@ -45,15 +54,16 @@ public abstract class BaseScreen extends Activity {
         gap(body,8);
     }
     void gap(ViewGroup p,int n){p.addView(new Space(this),-1,dp(n));}
-    LinearLayout card(){return card(0xff1e2025);}
-    LinearLayout card(int color){
-        gap(body,12);
+    LinearLayout card(){return card(body,0xff1e2025);}
+    LinearLayout card(int color){return card(body,color);}
+    LinearLayout card(ViewGroup parent,int color){
+        gap(parent,12);
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(18),dp(15),dp(18),dp(16));
         GradientDrawable g=new GradientDrawable();
-        g.setColor(color);g.setCornerRadius(dp(22));g.setStroke(dp(1),0x0affffff);
-        box.setBackground(g); body.addView(box,-1,-2);
+        g.setColor(color);g.setCornerRadius(dp(22));g.setStroke(dp(1),0x10114f40);
+        box.setBackground(g); parent.addView(box,-1,-2);
         return box;
     }
     TextView text(ViewGroup p,String s,int size,int color,boolean bold){
@@ -79,11 +89,12 @@ public abstract class BaseScreen extends Activity {
         if(decimal)e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         p.addView(e,-1,-2);return e;
     }
-    void tasks(){
+    void tasks(){tasksInto(body);}
+    void tasksInto(ViewGroup container){
         try(Cursor c=db.query("SELECT t.id,t.title,t.mode,t.hint,count(r.id) FROM tasks t LEFT JOIN results r ON r.task=t.id GROUP BY t.id ORDER BY t.id>3 DESC, t.id DESC")){
             while(c.moveToNext()){
                 long id=c.getLong(0);String title=c.getString(1),mode=c.getString(2),hint=c.getString(3);
-                LinearLayout box=card();
+                LinearLayout box=card(container,0xff1e2025);
                 text(box,label(mode)+"   /   "+c.getInt(4)+" 次练习",13,TEAL,true);
                 text(box,title,20,INK,true);text(box,hint,14,MUTED,false);
                 button(box,"开始估测",0,v->startActivity(new Intent(this,MeasureActivity.class)

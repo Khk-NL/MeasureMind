@@ -22,11 +22,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".MeasureActivity" android:screenOrientation="portrait" android:exported="false"/>
-        <activity android:name=".ArActivity" android:screenOrientation="portrait" android:exported="false"/>
-        <activity android:name=".PhotoActivity" android:screenOrientation="portrait" android:exported="false"/>
-        <activity android:name=".TasksActivity" android:screenOrientation="portrait" android:exported="false"/>
-        <activity android:name=".HistoryActivity" android:screenOrientation="portrait" android:exported="false"/>
-        <activity android:name=".TeacherActivity" android:screenOrientation="portrait" android:exported="false"/>
+        <activity android:name=".MeasureActivity" android:exported="false"/>
+        <activity android:name=".ArActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" android:exported="false"/>
+        <activity android:name=".PhotoActivity" android:exported="false"/>
+        <activity android:name=".TasksActivity" android:exported="false"/>
+        <activity android:name=".HistoryActivity" android:exported="false"/>
+        <activity android:name=".TeacherActivity" android:exported="false"/>
     </application>
 </manifest>

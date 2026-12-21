@@ -8,8 +8,8 @@ import android.view.*;
 import android.widget.*;
 
 public class MainActivity extends BaseScreen {
-    protected void onResume(){
-        super.onResume();
+    protected void onCreate(android.os.Bundle state){
+        super.onCreate(state);
         page("实景测量","实时三维测量需要 ARCore，照片测量可独立使用");
         LinearLayout hero=card(TEAL);
         text(hero,"连续测距     ↗",24,0xff101114,true);

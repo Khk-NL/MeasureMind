@@ -80,4 +80,51 @@ public class GeometryTest {
         assertEquals(90, Geometry.value("angle",p), EPS);
         assertEquals(0, Geometry.value("angle",p.subList(0,2)), EPS);
     }
+
+    @Test public void value_nullModeDefaultsToLength() {
+        List<float[]> p = Arrays.asList(new float[]{0,0,0}, new float[]{3,4,0});
+        assertEquals(5, Geometry.value(null, p), EPS);
+        assertEquals(0, Geometry.value("length", null), EPS);
+        assertEquals(0, Geometry.polygonArea(null), EPS);
+    }
+
+    @Test public void angle_edgeCases() {
+        // Straight line (180 degrees)
+        List<float[]> straight = Arrays.asList(new float[]{-1,0,0}, new float[]{0,0,0}, new float[]{1,0,0});
+        assertEquals(180, Geometry.value("angle", straight), EPS);
+        // Zero degrees (same direction)
+        List<float[]> zero = Arrays.asList(new float[]{2,0,0}, new float[]{0,0,0}, new float[]{5,0,0});
+        assertEquals(0, Geometry.value("angle", zero), EPS);
+        // Coincident vertex returns 0, not NaN
+        List<float[]> dup = Arrays.asList(new float[]{0,0,0}, new float[]{0,0,0}, new float[]{1,0,0});
+        assertEquals(0, Geometry.value("angle", dup), EPS);
+    }
+
+    @Test public void rayPlaneIntersect_hitsAndRejects() {
+        // Camera at (0, 1, 0) looking down at 45 deg toward horizontal plane y = 0
+        float invSqrt2 = (float) (1.0 / Math.sqrt(2.0));
+        float[] hit = Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, -invSqrt2, -invSqrt2},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f);
+        assertNotNull(hit);
+        assertEquals(0f, hit[0], EPS);
+        assertEquals(0f, hit[1], EPS);
+        assertEquals(-1f, hit[2], EPS);
+        // Parallel ray is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, 0, -1},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+        // Behind camera is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 1, 0}, new float[]{0, 1, 0},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+        // Beyond maxDist is rejected
+        assertNull(Geometry.rayPlaneIntersect(
+                new float[]{0, 10, 0}, new float[]{0, -1, 0},
+                new float[]{0, 0, 0}, new float[]{0, 1, 0},
+                0.12f, 5.0f));
+    }
 }
